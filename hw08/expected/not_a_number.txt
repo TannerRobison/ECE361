@@ -1,0 +1,2 @@
+not a number after 4 values
+exit status 1

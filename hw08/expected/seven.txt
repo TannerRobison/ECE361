@@ -1,0 +1,2 @@
+n 7, height 3
+exit status 0
