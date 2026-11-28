@@ -298,10 +298,27 @@ The stack holds the event history, most recent on top: every turn and phase chan
 tick. It is a dynamic array behind an opaque type that starts with room for 8 events and
 doubles when it is full. `main` prints the last 10 events on exit.
 
-TODO (week 7): why it doubles, and what that costs per push.
+Each entry is an `aux_event_t`: the tick, the event, and the state before and after. `aux_recent`
+copies the newest entries, up to a maximum, into an array the caller owns. `main` calls it with
+10, so `main` never frees anything it gets from the stack.
 
-TODO (week 7): one paragraph that compares this stack with one alternative from the reading,
-with the cost of each operation.
+**Why it doubles.** A push into a full array has to copy every entry into a bigger one, so that
+one push costs O(n). If the array doubles, the copies over n pushes add up to 8 + 16 + ... + n,
+which is less than 2n. That makes a push O(1) amortized, and O(n) only in the worst case, on the
+push that reallocs. Growing by a fixed amount instead, say 8 at a time, would copy on every 8th
+push and cost O(n) amortized per push, O(n²) for the whole run. The price of doubling is wasted
+room: right after a grow, up to half the array is empty. The stack never shrinks, because the
+history only grows during a run.
+
+**Compared with a linked-list stack.** A linked list pushes and pops at the head. Push, pop and
+peek are all O(1) in the worst case, not just amortized, and it never copies anything. Every
+push, though, is a `malloc` that can fail, and every pop is a `free`. Each entry also carries a
+next pointer, 8 bytes on a 16-byte entry, and the nodes are scattered in memory instead of sitting
+in one block. Count is O(1) in both if the list keeps a counter. Reading the newest k entries is
+O(k) in both, because the newest entries sit at the head of the list and the top of the array.
+I chose the array. The device pushes a few hundred events per run at most, so a rare O(n) copy
+doesn't matter. One allocation that grows a handful of times is simpler to get right, and to
+check for leaks, than one allocation per event.
 
 ## 16. The report (Q6)
 
