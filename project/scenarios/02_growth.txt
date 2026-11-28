@@ -1,0 +1,22 @@
+# Scenario 2, growth: 11 changes of state, more than the stack's starting
+#  room of 8, so it grows to 16. main prints the last 10 of 11, newest first:
+#  the oldest, tick 3 IDLE -E_EGGS_IN-> WARMUP, is not shown.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       36.0   52    0x0
+3       36.0   52    0x1        #  1 EGGS_IN: IDLE -> WARMUP
+4       37.5   52    0x0        #  2 warm: WARMUP -> INCUBATE, count starts at 4
+                                #  3 at 244: INCUBATE -> TURN
+                                #  4 at 250: TURN -> INCUBATE
+255     37.5   52    0x2        #  5 LOCKDOWN_DAY: INCUBATE -> LOCKDOWN
+256     37.5   52    0x0
+258     37.5   52    0x4        #  6 HATCH_SEEN: LOCKDOWN -> HATCH
+259     37.5   52    0x0
+261     37.5   52    0x1        #  7 EGGS_IN: HATCH -> IDLE, a new batch
+262     37.5   52    0x0
+264     37.5   52    0x1        #  8 EGGS_IN: IDLE -> WARMUP
+265     37.5   52    0x0        #  9 already warm: WARMUP -> INCUBATE
+268     37.5   52    0x4        # 10 HATCH_SEEN before LOCKDOWN_DAY: INCUBATE -> HATCH
+269     37.5   52    0x0
+271     37.5   52    0x1        # 11 EGGS_IN: HATCH -> IDLE
+272     37.5   52    0x0

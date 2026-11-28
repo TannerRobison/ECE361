@@ -135,7 +135,7 @@ static void test_insert_two(void)
 	store_destroy(s);
 }
 
-// the tree from SPEC.md: 52 at the root, 50 and 55 below it, 51 and 54 below those
+// a known shape: 52 at the root, 50 and 55 below it, 51 and 54 below those
 static void test_known_shape(void)
 {
 	store_t *s = store_create();

@@ -1,0 +1,26 @@
+# Scenario 6, report: 40 readings, replayed with --report. Outside the band
+#  means temp < 37.0 or temp > 38.0; exactly 37.0 and 38.0 are inside.
+#  The humidity falls as time goes on, so the store, ordered by humidity,
+#  holds the readings in reverse time order: first and last must come from
+#  the timestamps, not from the order of the walk.
+#    tick  0       36.9  outside, the first reading
+#    tick  1       37.0  inside (the edge)
+#    tick  2       37.5  inside
+#    tick  3       38.0  inside (the edge)
+#    tick  4       38.1  outside
+#    ticks 10-14   39.0  outside, five readings
+#    tick  39      36.0  outside, the last reading
+#  Expect count=8 first=0 last=39.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       36.9   69    0x0
+1       37.0   68    0x1        # EGGS_IN
+2       37.5   67    0x0
+3       38.0   66    0x0
+4       38.1   65    0x0
+5       37.5   64    0x0
+10      39.0   60    0x0
+15      37.5   55    0x0
+20      37.5   50    0x0
+30      37.5   45    0x0
+39      36.0   40    0x0

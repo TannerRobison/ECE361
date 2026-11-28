@@ -1,0 +1,16 @@
+# Scenario 1, normal operation: EGGS_IN, warm-up, incubation with two turns,
+#  LOCKDOWN_DAY, HATCH_SEEN.
+#  Expect: WARMUP at 5, INCUBATE at 20, TURN 260-265, INCUBATE 266,
+#  TURN 506-511, INCUBATE 512, LOCKDOWN at 520, HATCH at 540.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       36.0   52    0x0        # IDLE: everything off
+5       36.0   52    0x1        # EGGS_IN pressed: WARMUP, heater on
+6       36.0   52    0x0        # and released
+20      37.5   52    0x0        # warm: INCUBATE, the turn count starts
+520     37.5   52    0x2        # LOCKDOWN_DAY: rh 52 is below 65, humidifier on
+521     37.5   52    0x0
+530     37.5   70    0x0        # top of the lockdown band: humidifier off
+540     37.5   70    0x4        # HATCH_SEEN
+541     37.5   70    0x0
+545     37.5   70    0x0

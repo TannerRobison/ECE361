@@ -1,0 +1,31 @@
+# Scenario 8, decisions during TURN (SPEC.md section 9) that the other
+#  scenarios don't show on their own:
+#    the temperature drops during TURN: the heater comes on, and the turn
+#      goes on for its full 6 ticks (ticks 244-247);
+#    LOCKDOWN_DAY on the tick the turn ends: E_LOCKDOWN_DAY comes first, so
+#      the device goes to LOCKDOWN and E_TURN_DONE is ignored there (tick 494);
+#    HATCH_SEEN during TURN, before LOCKDOWN_DAY: the turn stops, HATCH
+#      (tick 750).
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       37.5   52    0x0        # IDLE
+1       37.5   52    0x1        # EGGS_IN: WARMUP; 37.5 is between, heater stays off
+2       37.5   52    0x0        # warm: INCUBATE, the count starts at 2
+# first turn, due at 2 + 240 = 242: TURN 242-247, turner only: 0x3C, then 0x34
+244     37.1   52    0x0        # below 37.2 during TURN: heater on, the turn goes on
+246     37.5   52    0x0        # between: heater stays on, still TURN
+248     37.8   52    0x0        # turn done: INCUBATE; exactly 37.8: heater off
+# second turn, due at 248 + 240 = 488: TURN 488-493, done at 494
+494     37.5   52    0x2        # LOCKDOWN_DAY on the tick the turn ends: LOCKDOWN,
+                                #  turner off; rh 52 is below 65: humidifier on
+495     37.5   52    0x0
+500     37.5   52    0x4        # HATCH_SEEN: HATCH
+501     37.5   52    0x0
+505     37.5   52    0x1        # EGGS_IN in HATCH: IDLE
+506     37.5   52    0x0
+507     37.5   52    0x1        # EGGS_IN: WARMUP, a second batch
+508     37.5   52    0x0        # warm: INCUBATE, the count starts at 508
+# third turn, due at 508 + 240 = 748: TURN from 748
+750     37.5   52    0x4        # HATCH_SEEN during TURN: turner off, HATCH
+751     37.5   52    0x0
+755     37.5   52    0x0

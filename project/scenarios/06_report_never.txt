@@ -1,0 +1,11 @@
+# Scenario 6, the other special case: 35 readings and the condition never
+#  holds, though the temperature sits exactly on each edge of the band.
+#  Expect the never-held line.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       37.0   52    0x0        # exactly the bottom edge: inside
+1       37.0   52    0x1        # EGGS_IN
+2       37.5   52    0x0
+10      38.0   52    0x0        # exactly the top edge: inside
+20      37.5   52    0x0
+34      37.0   52    0x0

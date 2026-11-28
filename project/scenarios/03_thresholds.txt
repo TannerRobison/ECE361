@@ -1,0 +1,28 @@
+# Scenario 3, thresholds: every temperature and humidity threshold, set to
+#  exactly its value, reached from both sides.
+#  "Below" is strict and "at" includes the value:
+#    heater on at temp < 37.2, off at temp >= 37.8, else unchanged
+#    WARMUP ends at temp >= 37.2
+#    humidifier on at rh < 50 (65), off at rh >= 55 (70), else unchanged
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       37.1   52    0x0        # IDLE: nothing on, whatever the reading
+1       37.1   52    0x1        # EGGS_IN: WARMUP, 37.1 < 37.2: heater on
+2       37.1   52    0x0        # still WARMUP: 37.1 does not end it
+3       37.2   52    0x0        # exactly 37.2: WARMUP ends, heater stays on
+5       37.2   52    0x0        # INCUBATE, exactly 37.2: heater on stays on
+6       37.7   52    0x0        # between: heater on stays on
+7       37.8   52    0x0        # exactly 37.8: heater off
+8       37.2   52    0x0        # exactly 37.2 from above: heater off stays off
+9       37.1   52    0x0        # below 37.2: heater on
+10      37.5   50    0x0        # exactly 50 from above: humidifier off stays off
+11      37.5   49.9  0x0        # below 50: humidifier on
+12      37.5   50    0x0        # exactly 50: humidifier on stays on
+13      37.5   54.9  0x0        # between: on stays on
+14      37.5   55    0x0        # exactly 55: humidifier off
+15      37.5   55    0x2        # LOCKDOWN_DAY: 55 is below 65: humidifier on
+16      37.5   65    0x0        # exactly 65: humidifier on stays on
+17      37.5   70    0x0        # exactly 70: humidifier off
+18      37.5   65    0x0        # exactly 65 from above: humidifier off stays off
+19      37.5   64.9  0x0        # below 65: humidifier on
+20      37.8   69.9  0x0        # exactly 37.8, heater off; rh between, on stays on

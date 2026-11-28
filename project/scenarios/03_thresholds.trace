@@ -1,0 +1,25 @@
+2026-10-06 08:00:00 state=IDLE temp=37.1 rh=52.0 leds=0x0 status=0x00000000
+2026-10-06 08:00:01 state=WARMUP temp=37.1 rh=52.0 leds=0x1 status=0x00000011
+2026-10-06 08:00:02 state=WARMUP temp=37.1 rh=52.0 leds=0x1 status=0x00000011
+2026-10-06 08:00:03 state=INCUBATE temp=37.2 rh=52.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:04 state=INCUBATE temp=37.2 rh=52.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:05 state=INCUBATE temp=37.2 rh=52.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:06 state=INCUBATE temp=37.7 rh=52.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:07 state=INCUBATE temp=37.8 rh=52.0 leds=0x0 status=0x00000020
+2026-10-06 08:00:08 state=INCUBATE temp=37.2 rh=52.0 leds=0x0 status=0x00000020
+2026-10-06 08:00:09 state=INCUBATE temp=37.1 rh=52.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:10 state=INCUBATE temp=37.5 rh=50.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:11 state=INCUBATE temp=37.5 rh=49.9 leds=0x3 status=0x00000023
+2026-10-06 08:00:12 state=INCUBATE temp=37.5 rh=50.0 leds=0x3 status=0x00000023
+2026-10-06 08:00:13 state=INCUBATE temp=37.5 rh=54.9 leds=0x3 status=0x00000023
+2026-10-06 08:00:14 state=INCUBATE temp=37.5 rh=55.0 leds=0x1 status=0x00000021
+2026-10-06 08:00:15 state=LOCKDOWN temp=37.5 rh=55.0 leds=0x3 status=0x00000043
+2026-10-06 08:00:16 state=LOCKDOWN temp=37.5 rh=65.0 leds=0x3 status=0x00000043
+2026-10-06 08:00:17 state=LOCKDOWN temp=37.5 rh=70.0 leds=0x1 status=0x00000041
+2026-10-06 08:00:18 state=LOCKDOWN temp=37.5 rh=65.0 leds=0x1 status=0x00000041
+2026-10-06 08:00:19 state=LOCKDOWN temp=37.5 rh=64.9 leds=0x3 status=0x00000043
+2026-10-06 08:00:20 state=LOCKDOWN temp=37.8 rh=69.9 leds=0x2 status=0x00000042
+history: last 3 of 3 events
+  tick 15 INCUBATE -E_LOCKDOWN_DAY-> LOCKDOWN
+  tick 3 WARMUP -E_TEMP_REACHED-> INCUBATE
+  tick 1 IDLE -E_EGGS_IN-> WARMUP

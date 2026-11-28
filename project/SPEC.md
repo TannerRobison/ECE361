@@ -29,7 +29,18 @@ The states are given by the assignment.
 | `LOCKDOWN` | no turning, higher humidity |
 | `HATCH` | chicks hatching |
 
-TODO (week 5): one paragraph that defends or criticizes these states.
+**Defending and criticizing the states.** Most of these states earn their place. Each one is a
+phase that changes what the device does: IDLE drives nothing, WARMUP heats and only waits for
+the temperature, INCUBATE adds the turn timer, LOCKDOWN stops turning and raises the humidity
+band, and HATCH keeps that band. Because each phase is its own state, the trace and the RGB LED
+show exactly where a batch is. My one real criticism is TURN. It isn't a phase of the batch; it
+is a 6-tick activity inside INCUBATE, and making it a state costs three extra transitions out of
+it (LOCKDOWN_DAY, HATCH_SEEN and the end of the turn), each of which has to remember to stop the
+turner. Modelled instead as an output with its own timer, like the heater, the machine would
+have five states and the turner could never be left on by a missed transition. The given states
+also leave out two things a real incubator needs. There is no fault state for a failed sensor
+or a dangerous temperature, so today a sensor failure just ends the program. And there is no
+exit from HATCH; I added EGGS_IN in HATCH, which goes back to IDLE (§9).
 
 ## 3. Inputs and outputs
 
@@ -73,20 +84,121 @@ scenario that sets 37.2 reads 37.2.
 
 ## 5. Events
 
-TODO (week 5): list each event, with its source (a reading crossing a threshold, a switch
-press, or the turn timer) and exactly when it fires.
+`fsm_detect` finds the events once per tick, from the state at the start of the tick, and
+returns them as a bitmask. `main` then steps the machine once per event, in this order, which
+is the order of `event_t` and its priority. Each step starts from the state the last one left.
+
+| Event | Source | Fires when |
+|---|---|---|
+| `E_EGGS_IN` | switch 0 | its bit goes from 0 to 1 (a press), in any state |
+| `E_LOCKDOWN_DAY` | switch 1 | a press, in any state |
+| `E_HATCH_SEEN` | switch 2 | a press, in any state |
+| `E_TURN_DONE` | turn timer | in TURN, 6 or more ticks since the turn started |
+| `E_TURN_DUE` | turn timer | in INCUBATE, 240 or more ticks since the timer was last set |
+| `E_TEMP_REACHED` | reading | in WARMUP, temp ≥ 37.2 °C |
+| `E_NONE` | none | nothing else fired; `main` does not step on it |
+
+A switch held on fires once, on the tick it goes on. A release is not an event.
 
 ## 6. Transition table
 
-TODO (week 5): fill in every state and event pair.
+All 42 cells, exactly as in `transition_table` in `fsm.c`, which `tests/test_fsm.c` checks has
+no `A_UNDEFINED` cell. The 10 cells in **bold** change the state or run an action; in every
+other cell the event is ignored (same state, `A_NONE`). `E_NONE` is in the table so that every
+event has a row, but `main` never steps on it.
+
+The actions:
+
+- `A_START_TIMER`: timer mark = now.
+- `A_START_TURN`: TURNER on, mark = now.
+- `A_STOP_TURN`: TURNER off, mark = now.
 
 | State | Event | Next state | Action |
 |---|---|---|---|
-| | | | |
+| **`IDLE`** | `E_EGGS_IN` | **`WARMUP`** | `A_NONE` |
+| `IDLE` | `E_LOCKDOWN_DAY` | `IDLE` | `A_NONE` |
+| `IDLE` | `E_HATCH_SEEN` | `IDLE` | `A_NONE` |
+| `IDLE` | `E_TURN_DONE` | `IDLE` | `A_NONE` |
+| `IDLE` | `E_TURN_DUE` | `IDLE` | `A_NONE` |
+| `IDLE` | `E_TEMP_REACHED` | `IDLE` | `A_NONE` |
+| `IDLE` | `E_NONE` | `IDLE` | `A_NONE` |
+| `WARMUP` | `E_EGGS_IN` | `WARMUP` | `A_NONE` |
+| `WARMUP` | `E_LOCKDOWN_DAY` | `WARMUP` | `A_NONE` |
+| `WARMUP` | `E_HATCH_SEEN` | `WARMUP` | `A_NONE` |
+| `WARMUP` | `E_TURN_DONE` | `WARMUP` | `A_NONE` |
+| `WARMUP` | `E_TURN_DUE` | `WARMUP` | `A_NONE` |
+| **`WARMUP`** | `E_TEMP_REACHED` | **`INCUBATE`** | `A_START_TIMER` |
+| `WARMUP` | `E_NONE` | `WARMUP` | `A_NONE` |
+| `INCUBATE` | `E_EGGS_IN` | `INCUBATE` | `A_NONE` |
+| **`INCUBATE`** | `E_LOCKDOWN_DAY` | **`LOCKDOWN`** | `A_NONE` |
+| **`INCUBATE`** | `E_HATCH_SEEN` | **`HATCH`** | `A_NONE` |
+| `INCUBATE` | `E_TURN_DONE` | `INCUBATE` | `A_NONE` |
+| **`INCUBATE`** | `E_TURN_DUE` | **`TURN`** | `A_START_TURN` |
+| `INCUBATE` | `E_TEMP_REACHED` | `INCUBATE` | `A_NONE` |
+| `INCUBATE` | `E_NONE` | `INCUBATE` | `A_NONE` |
+| `TURN` | `E_EGGS_IN` | `TURN` | `A_NONE` |
+| **`TURN`** | `E_LOCKDOWN_DAY` | **`LOCKDOWN`** | `A_STOP_TURN` |
+| **`TURN`** | `E_HATCH_SEEN` | **`HATCH`** | `A_STOP_TURN` |
+| **`TURN`** | `E_TURN_DONE` | **`INCUBATE`** | `A_STOP_TURN` |
+| `TURN` | `E_TURN_DUE` | `TURN` | `A_NONE` |
+| `TURN` | `E_TEMP_REACHED` | `TURN` | `A_NONE` |
+| `TURN` | `E_NONE` | `TURN` | `A_NONE` |
+| `LOCKDOWN` | `E_EGGS_IN` | `LOCKDOWN` | `A_NONE` |
+| `LOCKDOWN` | `E_LOCKDOWN_DAY` | `LOCKDOWN` | `A_NONE` |
+| **`LOCKDOWN`** | `E_HATCH_SEEN` | **`HATCH`** | `A_NONE` |
+| `LOCKDOWN` | `E_TURN_DONE` | `LOCKDOWN` | `A_NONE` |
+| `LOCKDOWN` | `E_TURN_DUE` | `LOCKDOWN` | `A_NONE` |
+| `LOCKDOWN` | `E_TEMP_REACHED` | `LOCKDOWN` | `A_NONE` |
+| `LOCKDOWN` | `E_NONE` | `LOCKDOWN` | `A_NONE` |
+| **`HATCH`** | `E_EGGS_IN` | **`IDLE`** | `A_NONE` |
+| `HATCH` | `E_LOCKDOWN_DAY` | `HATCH` | `A_NONE` |
+| `HATCH` | `E_HATCH_SEEN` | `HATCH` | `A_NONE` |
+| `HATCH` | `E_TURN_DONE` | `HATCH` | `A_NONE` |
+| `HATCH` | `E_TURN_DUE` | `HATCH` | `A_NONE` |
+| `HATCH` | `E_TEMP_REACHED` | `HATCH` | `A_NONE` |
+| `HATCH` | `E_NONE` | `HATCH` | `A_NONE` |
+
+The heater and the humidifier are not in the table. After the steps, `main` sets each from
+`fsm_heater` and `fsm_humidifier`, given the new state, the reading, and whether it was on.
 
 ## 7. State machine drawing
 
-TODO (week 5): ASCII drawing, or an image in the repository.
+```
+                  +--------+
+                  |  IDLE  | <-------------------------------------------+
+                  +--------+                                             |
+                      |                                                  |
+                      | E_EGGS_IN                                        |
+                      v                                                  |
+                  +--------+                                             |
+                  | WARMUP |                                             |
+                  +--------+                                             |
+                      |                                                  |
+                      | E_TEMP_REACHED / START_TIMER                     |
+                      v                                                  |
+                  +----------+   E_TURN_DUE / START_TURN   +--------+    |
+                  | INCUBATE | --------------------------> |  TURN  |    |
+                  |          | <-------------------------- |        |    |
+                  +----------+   E_TURN_DONE / STOP_TURN   +--------+    |
+                    |      |                                 |    |      |
+                    |      | E_LOCKDOWN_DAY                  |    |      |
+                    |      v                                 |    |      |
+                    |  +----------+                          |    |      |
+                    |  | LOCKDOWN | <------------------------+    |      |
+       E_HATCH_SEEN |  +----------+  E_LOCKDOWN_DAY / STOP_TURN   |      |
+                    |      |                                      |      |
+                    |      | E_HATCH_SEEN                         |      |
+                    |      v                                      |      |
+                    |  +----------+                               |      |
+                    +->|  HATCH   | <-----------------------------+      |
+                       +----------+  E_HATCH_SEEN / STOP_TURN            |
+                           |                                             |
+                           | E_EGGS_IN                                   |
+                           +---------------------------------------------+
+```
+
+Put simply: IDLE → WARMUP → INCUBATE ⇄ TURN, then on to LOCKDOWN → HATCH → IDLE. INCUBATE and
+TURN can go straight to HATCH, and every move out of TURN stops the turner.
 
 ## 8. Where event detection lives
 
@@ -122,22 +234,59 @@ answers to the same arguments and make it much harder to test.
 
 ## 9. Decisions where a rule was silent
 
-TODO (weeks 5 and 6): answer each one, and name the scenario that tests it.
+Each decision is tested by a scenario in `scenarios/`; `make test` runs them all through
+`tests/regress.sh`.
 
-- [ ] LOCKDOWN_DAY during TURN.
-- [ ] The temperature dropping during TURN.
-- [ ] HATCH_SEEN before LOCKDOWN_DAY.
-- [ ] Threshold sides: what happens at exactly 37.2 and exactly 37.8 °C, and at exactly the
-      bottom and top of each humidity band? (Scenario 3.)
-- [ ] Between the thresholds the heater and humidifier keep their last state. Where is that
-      state kept: in the FSM, or in `main`?
-- [ ] Humidity in WARMUP and TURN: rule 2 names only INCUBATE, LOCKDOWN and HATCH.
-- [ ] Rule 3 timing: does the 240-tick count start when INCUBATE is first entered, or again
-      after each TURN? Do the 6 TURN ticks count toward the next 240?
-- [ ] The temperature drops below 37.2 °C in INCUBATE: back to WARMUP, or just heat?
-- [ ] A press that means nothing in the current state, such as EGGS_IN outside IDLE or
-      LOCKDOWN_DAY in WARMUP. (Scenario 5.)
-- [ ] Is there any way back to IDLE? HATCH has no exit in the assignment.
+| Decision | Scenario |
+|---|---|
+| LOCKDOWN_DAY during TURN (and with HATCH_SEEN on the same tick) | `05_unexpected.txt`, tick 258 |
+| LOCKDOWN_DAY on the tick the turn ends | `08_turn.txt`, tick 494 |
+| The temperature dropping during TURN, and in INCUBATE | `08_turn.txt`, ticks 244–247 (TURN); `03_thresholds.txt`, ticks 8–9 (INCUBATE) |
+| HATCH_SEEN before LOCKDOWN_DAY | `02_growth.txt`, tick 268 (from INCUBATE); `08_turn.txt`, tick 750 (from TURN) |
+| Threshold sides | `03_thresholds.txt`, every threshold, from both sides |
+| On/off state kept between thresholds | `03_thresholds.txt`, ticks 3–6, 8, 10, 12–13, 16, 18, 20 |
+| Humidity in WARMUP and TURN | `04_rule3.txt` (TURN at 52 %RH, humidifier off) |
+| Rule 3 timing | `04_rule3.txt`; `01_normal.txt` (turns at 260 and 506) |
+| Presses that mean nothing | `05_unexpected.txt`, every switch in every state |
+| The way back to IDLE | `02_growth.txt`, ticks 261 and 271; `05_unexpected.txt`, tick 264 |
+| Several events in one tick | `05_unexpected.txt`, tick 258 |
+
+- **LOCKDOWN_DAY during TURN:** the turn stops (`A_STOP_TURN`, TURNER off) and the device goes
+  to LOCKDOWN. Lockdown means no turning, so a turn in progress is cut short. If the turn ends
+  on the same tick, `E_LOCKDOWN_DAY` comes first by priority, so the device goes to LOCKDOWN and
+  `E_TURN_DONE` is then ignored there.
+- **The temperature dropping during TURN:** the turn goes on, and the heater follows rule 1 as in
+  any other state but IDLE. Turning and heating are independent.
+- **HATCH_SEEN before LOCKDOWN_DAY:** from INCUBATE or TURN the device goes straight to HATCH
+  (stopping the turner from TURN). A chick that has hatched has hatched, and HATCH has the
+  higher humidity band, which is what the chick needs.
+- **Threshold sides:** the heater turns on at temp < 37.2 and off at temp ≥ 37.8. WARMUP ends
+  at temp ≥ 37.2. The humidifier turns on at rh < the bottom of the band and off at rh ≥ its
+  top. So at exactly 37.2 the heater keeps its last state and WARMUP ends; at exactly 37.8 it
+  turns off; at exactly 50 or 65 the humidifier keeps its last state; at exactly 55 or 70 it
+  turns off. "Below" is strict and "at" includes the value, as the rules say it.
+  `tests/test_fsm.c` checks every one.
+- **Where the on/off state lives:** in `main`, in a `device_t`, one bool each. `main` passes it
+  into `fsm_heater`/`fsm_humidifier`, which are pure functions, and stores what comes back.
+  The table stays about states only, and the functions can be tested with any value.
+- **Humidity in WARMUP and TURN:** both use the INCUBATE band, 50 to 55 %RH. The eggs are in, and
+  TURN is part of incubation. In IDLE, every output is off.
+- **Rule 3 timing:** there is one timer mark. `A_START_TIMER` (entering INCUBATE from WARMUP),
+  `A_START_TURN` and `A_STOP_TURN` each set it to now. `E_TURN_DUE` fires 240 ticks after
+  INCUBATE is entered, and `E_TURN_DONE` 6 ticks after TURN is entered. So the count starts
+  again after each TURN, and the 6 TURN ticks don't count toward the next 240. A turn starts
+  every 246 ticks, and the TURNER LED is on for exactly 6 trace lines.
+- **The temperature drops below 37.2 °C in INCUBATE:** the device stays in INCUBATE and the
+  heater comes on. WARMUP is only the first heat-up after the eggs go in. Going back to it would
+  restart the turn count for a dip that the heater fixes anyway.
+- **A press that means nothing in the current state** (EGGS_IN outside IDLE and HATCH,
+  LOCKDOWN_DAY in IDLE, WARMUP, LOCKDOWN or HATCH, HATCH_SEEN in IDLE, WARMUP or HATCH) is
+  ignored: same state, `A_NONE`, nothing in the history.
+- **The way back to IDLE:** EGGS_IN in HATCH goes to IDLE. It means the hatched chicks are out
+  and the incubator is reset. A second press then starts a new batch.
+- **Several events in one tick:** `fsm_detect` runs once, from the state at the start of the
+  tick, and `main` steps once per event in priority order. So EGGS_IN pressed in IDLE at
+  37.5 °C goes to WARMUP on that tick, and on to INCUBATE on the next one.
 
 ## 10. Status word
 
@@ -145,26 +294,38 @@ One `uint32_t`, packed and unpacked with `get_field` and `set_field` from HW1. U
 
 | Field | Width | Position |
 |---|---|---|
-| state | 3 | TODO (week 3) |
-| `HEATER` | 1 | TODO (week 3) |
-| `HUMIDIFIER` | 1 | TODO (week 3) |
-| `TURNER` | 1 | TODO (week 3) |
-| turn due | 1 | TODO (week 3) |
+| `HEATER` | 1 | bit 0 |
+| `HUMIDIFIER` | 1 | bit 1 |
+| `TURNER` | 1 | bit 2 |
+| turn due | 1 | bit 3 |
+| state | 3 | bits 4 to 6 |
+| unused | 25 | bits 7 to 31, always 0 |
 
-TODO (week 3): the value of each state in the state field.
+The three output bits are in the same positions as their LEDs, so the low 3 bits of the status
+word always equal the LED register. **Turn due** is 1 on the tick `E_TURN_DUE` fired, and 0
+otherwise. That is the first tick of each TURN, with one exception: if LOCKDOWN_DAY or
+HATCH_SEEN is pressed on the same tick, it comes first by priority, the device leaves INCUBATE,
+and no turn starts, but the bit is still 1 on that tick (LOCKDOWN with the humidifier on is then
+`0x0000004a`).
+
+The state field holds the `state_t` value: IDLE 0, WARMUP 1, INCUBATE 2, TURN 3, LOCKDOWN 4,
+HATCH 5. Values 6 and 7 are not states, and `status_unpack` rejects them. For example, WARMUP
+with the heater on is `0x00000011`, and the first tick of a turn, with only the turner on, is
+`0x0000003c` (`08_turn.txt`, tick 242). The trace prints the word in lowercase hex.
 
 ## 11. RGB colors
 
-| State | Red | Green | Blue |
-|---|---|---|---|
-| `IDLE` | | | |
-| `WARMUP` | | | |
-| `INCUBATE` | | | |
-| `TURN` | | | |
-| `LOCKDOWN` | | | |
-| `HATCH` | | | |
+| State | Red | Green | Blue | Color |
+|---|---|---|---|---|
+| `IDLE` | 32 | 32 | 32 | dim grey |
+| `WARMUP` | 255 | 64 | 0 | orange |
+| `INCUBATE` | 0 | 255 | 0 | green |
+| `TURN` | 0 | 0 | 255 | blue |
+| `LOCKDOWN` | 160 | 0 | 255 | purple |
+| `HATCH` | 255 | 255 | 0 | yellow |
 
-TODO (week 5): one distinct color per state, each duty cycle 0 to 255.
+The colors are in `state_rgb` in `main.c`. `main` writes `RGB_LED_REG` with the enable bit set on
+every tick.
 
 ## 12. Time
 
@@ -181,13 +342,22 @@ A signed 32-bit `time_t` holds at most 2^31 − 1 = 2147483647 seconds, which is
 2038-01-19 03:14:07 UTC. One second later the count does not fit. Signed overflow is undefined
 behavior in C; in practice the value wraps to −2^31, which is 1901-12-13 20:45:52 UTC.
 
-For this device that means:
+If `time_t` were 32 bits and a run crossed that second, this device would:
 
-- every trace line after the wrap shows a date 136 years in the past;
-- a scenario whose start time is after the limit cannot even be read into a `time_t`;
-- every rule that uses a difference between timestamps breaks across the wrap. The difference
-  comes out hugely negative, so "every 240 ticks" never comes due again and the eggs stop being
-  turned.
+- **Print the wrong dates.** Every trace line after the wrap shows a date in December 1901, 136
+  years in the past.
+- **Mostly keep working.** The rules only use differences between timestamps, like
+  `now - mark` for the turn timer, and on two's-complement hardware those differences wrap back
+  to the right small number: one tick before the wrap minus one tick after is still 1. So the
+  heater, the humidifier and the turns would most likely go on as before. That is luck, not
+  design: the subtraction overflows too, the C standard makes no promise about it, and an
+  optimizing compiler is allowed to assume it never happens.
+- **Get the report wrong.** `report_compute` picks first and last by comparing raw timestamps.
+  A reading after the wrap is negative, so it looks earlier than every reading before it: first
+  and last would name the wrong readings.
+- **Refuse later scenarios.** A scenario whose start time is after the limit cannot be stored in
+  a 32-bit `time_t`. `main` reads it as a `long long` and converts it, which keeps only the low
+  32 bits, so the run would start at some date in the past.
 
 On this machine (gcc, Linux, x86-64) `time_t` is 64 bits, which lasts about 292 billion years.
 
@@ -314,8 +484,11 @@ history only grows during a run.
 peek are all O(1) in the worst case, not just amortized, and it never copies anything. Every
 push, though, is a `malloc` that can fail, and every pop is a `free`. Each entry also carries a
 next pointer, 8 bytes on a 16-byte entry, and the nodes are scattered in memory instead of sitting
-in one block. Count is O(1) in both if the list keeps a counter. Reading the newest k entries is
-O(k) in both, because the newest entries sit at the head of the list and the top of the array.
+in one block. In the array, pop and peek are O(1) as well, since they only touch the entry at
+`count - 1`. Count and is_empty are O(1) in both if the list keeps a counter, and create is O(1) in
+both. Destroy is O(1) for the array, two `free`s, but O(n) for the list, one `free` per node.
+Reading the newest k entries is O(k) in both, because the newest entries sit at the head of the
+list and the top of the array.
 I chose the array. The device pushes a few hundred events per run at most, so a rare O(n) copy
 doesn't matter. One allocation that grows a handful of times is simpler to get right, and to
 check for leaks, than one allocation per event.
@@ -326,5 +499,48 @@ The report gives the first and the last tick at which the temperature was outsid
 38.0 °C, and the total number of such readings. If the condition never held, it reports nothing
 and says so. It reads the store through `store.h` only.
 
-TODO (week 9): the exact definition (is 37.0 °C itself outside?), and the exact output format,
-including the line printed when the condition never held.
+**Definition.** The band is inclusive: a reading is inside it when 37.0 ≤ temp ≤ 38.0 °C, so a
+reading of exactly 37.0 or exactly 38.0 °C is inside and is not counted. A reading is outside
+when temp < 37.0 or temp > 38.0. Both edges are exact in a `float`, and `sensor_read` rounds to
+0.1 °C, so the comparison never falls between two values. 36.9 and 38.1 are the closest readings
+that count.
+
+- **count**: the number of records in the store that are outside the band.
+- **first**: the tick of the earliest of them. A tick is the record's timestamp minus the start
+  time from the scenario file.
+- **last**: the tick of the latest of them. If the condition held only once, first and last are
+  the same tick.
+
+**Which readings count: all of them.** The store holds one record per tick, in every state, and
+the report counts every one of them, IDLE and WARMUP included. The report answers "when was
+the air in the incubator outside the band?", which is a fact about the reading, not about the
+state. A cold start therefore counts: in `01_normal.txt` the incubator starts at 36.0 °C and
+reaches 37.5 °C at tick 20, so its report is `report: count=20 first=0 last=19`, and every one
+of those readings is from IDLE or WARMUP. A report of only the regulated states would need one
+more test in the callback, on `record->state`, which the record already holds.
+
+`report_compute` visits every record with `store_walk`. The tree is ordered by humidity, not by
+time, so the walk does not visit records in time order. First and last are therefore the smallest
+and the largest timestamp among the records outside the band, not the first and the last record
+the walk reaches. The unit test for "outside at the first and the last reading" inserts records
+whose humidity falls as time goes on, so a report that got this wrong would fail it.
+
+**Output.** Exactly one line, in the `key=value` style of the trace:
+
+```
+report: count=5 first=120 last=900
+```
+
+and, when the condition never held:
+
+```
+report: count=0 (condition never held)
+```
+
+**Tests.** `tests/test_report.c` covers an empty store, a run where the condition never holds,
+holds once, and holds at the first and the last reading, and both edges of the band. Three
+scenarios, each at least 30 readings and replayed with `--report`, cover the same special cases
+end to end: `06_report.txt` (outside at the first and the last reading, both edges inside, 8
+readings outside, `count=8 first=0 last=39`), `06_report_once.txt` (outside once, at tick 17,
+so first and last are the same tick), and `06_report_never.txt` (never outside, though the
+temperature sits on both edges).

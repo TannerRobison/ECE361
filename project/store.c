@@ -1,13 +1,17 @@
-#include <stdint.h>
 #include <stdlib.h>
 
 #include "store.h"
 
+// one record and its two subtrees: smaller keys on the left, equal or larger
+//  keys on the right
 struct node {
 	record_t record;
 	struct node *left;
 	struct node *right;
 };
+
+// count is kept up to date by store_insert, so store_count does not have to
+//  walk the tree
 struct store {
 	struct node *root;
 	size_t count;
@@ -24,6 +28,8 @@ store_t *store_create(void)
 	return store;
 }
 
+// the key of a humidity: the cast drops the fraction, so 45.2 and 45.7 both
+//  give 45. Used by record_compare and store_find_by_key so they always agree
 static int rh_key(float rh)
 {
 	return (int)rh;
@@ -31,12 +37,15 @@ static int rh_key(float rh)
 
 int record_compare(const record_t *a, const record_t *b)
 {
-	if (rh_key(a->reading.humidity) == rh_key(b->reading.humidity)) {
-		return 0;
-	} else if (rh_key(a->reading.humidity) < rh_key(b->reading.humidity)) {
+	int key_a = rh_key(a->reading.humidity);
+	int key_b = rh_key(b->reading.humidity);
+
+	if (key_a < key_b) {
 		return -1;
-	} else {
+	} else if (key_a > key_b) {
 		return 1;
+	} else {
+		return 0;
 	}
 }
 
@@ -52,70 +61,61 @@ static struct node *create_node(const record_t *record)
 	return n;
 }
 
-int store_insert(store_t *store, const record_t *new_record)
+int store_insert(store_t *store, const record_t *record)
 {
-	if (store == NULL || new_record == NULL) {
+	if (store == NULL || record == NULL) {
 		return -1;
 	}
 
-	// create the node
-	struct node *n = create_node(new_record);
+	struct node *n = create_node(record);
 	if (n == NULL) {
 		return -1;
 	}
 
-	// if the tree is empty, node is new root
 	if (store->root == NULL) {
 		store->root = n;
-	}
-	else {
-		// loop through the tree until find NULL node pointer
+	} else {
+		// go down from the root until there is an empty spot to link n into
 		struct node *cur = store->root;
 		while (1) {
-			// go left
-			if (record_compare(new_record, &cur->record) < 0) {
+			if (record_compare(record, &cur->record) < 0) {
 				if (cur->left == NULL) {
 					cur->left = n;
 					break;
 				}
-				// go down a level (left)
-				else {
-					cur = cur->left;
-				}
-			}
-
-			// go right
-			else {
+				cur = cur->left;
+			} else {
+				// equal keys go right too, so duplicates stay in
+				//  insertion order
 				if (cur->right == NULL) {
 					cur->right = n;
 					break;
 				}
-				// go down a level (right)
-				else {
-					cur = cur->right;
-				}
+				cur = cur->right;
 			}
 		}
 	}
 
-	// increment the node counter
 	store->count++;
 	return 0;
 }
 
-size_t store_count(const store_t *store) {
+size_t store_count(const store_t *store)
+{
 	if (store == NULL) {
 		return 0;
 	}
 	return store->count;
 }
 
-static void walk_node(const struct node *node, store_visit_fn callback, void *context) {
+// in order: left subtree, this node, right subtree, so the records come out
+//  sorted by key
+static void walk_node(const struct node *node, store_visit_fn callback,
+		      void *context)
+{
 	if (node == NULL) {
 		return;
 	}
-	
-	//recursively calls itself until reaches null pointer
 	walk_node(node->left, callback, context);
 	callback(&node->record, context);
 	walk_node(node->right, callback, context);
@@ -125,7 +125,7 @@ void store_walk(const store_t *store, store_visit_fn callback, void *context)
 {
 	if (store == NULL || callback == NULL) {
 		return;
-	} 
+	}
 	walk_node(store->root, callback, context);
 }
 
@@ -136,7 +136,7 @@ size_t store_find_by_key(const store_t *store, store_visit_fn callback,
 		return 0;
 	}
 
-	// search down one path, like insert. equal keys are inserted to the
+	// search down one path, like insert. Equal keys are inserted to the
 	//  right, so every duplicate of key is below the first match, on its right
 	size_t found = 0;
 	const struct node *cur = store->root;
@@ -158,7 +158,7 @@ size_t store_find_by_key(const store_t *store, store_visit_fn callback,
 	return found;
 }
 
-// frees every node below and including node. post-order: both children are
+// frees every node below and including node. Post-order: both children are
 //  freed before the node itself, because once node is freed its left and
 //  right pointers can no longer be read
 static void destroy_node(struct node *node)

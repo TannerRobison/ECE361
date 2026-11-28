@@ -1,0 +1,54 @@
+# Scenario 5, unexpected input: every switch changes at least once in every
+#  state. A press the table has no use for is ignored: same state, nothing in
+#  the history. A release is never an event.
+#  Switches: 0x1 EGGS_IN, 0x2 LOCKDOWN_DAY, 0x4 HATCH_SEEN.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+# IDLE
+0       36.0   52    0x0
+1       36.0   52    0x2        # LOCKDOWN_DAY in IDLE: ignored
+2       36.0   52    0x0
+3       36.0   52    0x4        # HATCH_SEEN in IDLE: ignored
+4       36.0   52    0x6        # LOCKDOWN_DAY again, HATCH_SEEN held: ignored
+5       36.0   52    0x0
+6       36.0   52    0x1        # EGGS_IN: WARMUP
+# WARMUP
+7       36.0   52    0x0        # EGGS_IN released
+8       36.0   52    0x1        # EGGS_IN in WARMUP: ignored
+9       36.0   52    0x0
+10      36.0   52    0x2        # LOCKDOWN_DAY in WARMUP: ignored
+11      36.0   52    0x0
+12      36.0   52    0x4        # HATCH_SEEN in WARMUP: ignored
+13      36.0   52    0x0
+14      36.0   52    0x6        # both pressed and held in WARMUP: ignored
+15      37.5   52    0x6        # warm: INCUBATE; held switches fire nothing
+# INCUBATE
+16      37.5   52    0x0        # LOCKDOWN_DAY and HATCH_SEEN released
+17      37.5   52    0x1        # EGGS_IN in INCUBATE: ignored
+18      37.5   52    0x0
+# TURN, due at 15 + 240 = 255
+256     37.5   52    0x1        # EGGS_IN in TURN: ignored
+257     37.5   52    0x0
+258     37.5   52    0x6        # LOCKDOWN_DAY and HATCH_SEEN in TURN, same tick:
+                                #  LOCKDOWN_DAY first, turn stops, LOCKDOWN;
+                                #  then HATCH_SEEN: HATCH
+# HATCH
+259     37.5   52    0x0        # released in HATCH
+260     37.5   52    0x2        # LOCKDOWN_DAY in HATCH: ignored
+261     37.5   52    0x0
+262     37.5   52    0x4        # HATCH_SEEN in HATCH: ignored
+263     37.5   52    0x0
+264     37.5   52    0x1        # EGGS_IN in HATCH: back to IDLE
+# IDLE again, then a second batch to visit LOCKDOWN for longer than a tick
+265     37.5   52    0x0
+266     37.5   52    0x1        # EGGS_IN: WARMUP
+267     37.5   52    0x0        # already warm: INCUBATE
+269     37.5   52    0x2        # LOCKDOWN_DAY: LOCKDOWN
+# LOCKDOWN
+270     37.5   52    0x0        # released in LOCKDOWN
+271     37.5   52    0x1        # EGGS_IN in LOCKDOWN: ignored
+272     37.5   52    0x0
+273     37.5   52    0x2        # LOCKDOWN_DAY in LOCKDOWN: ignored
+274     37.5   52    0x0
+275     37.5   52    0x4        # HATCH_SEEN: HATCH
+276     37.5   52    0x0

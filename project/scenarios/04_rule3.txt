@@ -1,0 +1,12 @@
+# Scenario 4, rule 3: in INCUBATE, TURN runs every 240 ticks for 6 ticks.
+#  INCUBATE starts at tick 10, so the count starts there: tick 249 is the
+#  239th tick and no turn yet. At tick 250 the turn is due: TURN, turner on,
+#  status bit 3 (turn due) set on that tick only. TURN runs 250 to 255, six
+#  trace lines, and the situation clears at 256: INCUBATE, turner off.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       36.0   52    0x0
+5       36.0   52    0x1        # EGGS_IN: WARMUP
+6       36.0   52    0x0
+10      37.5   52    0x0        # INCUBATE: the 240-tick count starts here
+260     37.5   52    0x0        # four ticks after the turn

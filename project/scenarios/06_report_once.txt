@@ -1,0 +1,15 @@
+# Scenario 6, the third special case: 32 readings and the condition holds
+#  exactly once, in the middle of the run, so first and last are the same
+#  tick. Just inside each edge of the band does not count.
+#  Expect count=1 first=17 last=17.
+start 1791273600                # 2026-10-06 08:00:00 UTC
+# tick  temp   rh    switches
+0       37.5   52    0x0
+1       37.5   52    0x1        # EGGS_IN
+2       37.5   52    0x0
+10      38.0   53    0x0        # exactly the top edge: inside
+11      37.5   53    0x0
+16      37.0   51    0x0        # exactly the bottom edge: inside
+17      36.9   51    0x0        # just below the band: the only reading outside
+18      37.5   52    0x0
+31      37.5   52    0x0
